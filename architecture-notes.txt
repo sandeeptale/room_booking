@@ -1,0 +1,33 @@
+Room Booking App - Architecture Notes
+
+1. Architecture Overview
+This application follows a Clean Architecture approach using Feature-First Folder Structure. 
+The app is divided into:
+- Core Layer (Constants, Theme, Strings, Routing)
+- Data Layer (Models, Repositories, Hive storage)
+- Feature Layer (Auth, Dashboard, Booking, MyBookings) divided by Screen and BLoC.
+
+2. State Management Strategy (BLoC)
+I chose BLoC (Business Logic Component) over simple Provider or setState because:
+- Separation of Concerns: UI code only listens to state changes, while pure business logic handles data processing.
+- Scalability: As a booking app grows, managing complex date validations, user sessions, and availability checks scales much better with BLoC's strict Event-to-State mapping.
+- Reusability: BLoCs like `RoomBloc` and `AuthBloc` are scoped globally using `MultiBlocProvider` in `app.dart`, allowing any screen in the tree to access or react to state changes efficiently without passing data through constructors.
+
+3. Local Data Persistence (Hive)
+Hive is used for offline persistence because:
+- It's a fast, lightweight NoSQL database native to Dart.
+- We store user mock sessions (`shared_preferences`) and complex objects like `RoomModel` and `BookingModel` inside Hive Boxes.
+- On first launch, the `RoomRepository` seeds initial dummy data if the database is empty.
+
+4. Edge Case Handling
+- Loading States: All BLoCs emit a `LoadingState` when fetching data or processing forms. The UI listens to this state to show a generic `LoadingWidget` or disable submit buttons (preventing double-taps during booking).
+- Empty/Error States: Custom `EmptyStateWidget` is utilized when a search yields no results, or when fetching data throws an exception. It provides actionable feedback (e.g., "Retry" buttons).
+- Booking Validation: The `BookingRepository` has a `checkAvailability` method that verifies if a requested check-in/out date overlaps with existing active bookings for that room. A booking fails gracefully via BLoC emission if the room becomes unavailable mid-selection.
+- Unnecessary Rebuilds: By using `BlocBuilder` strictly around the widgets that depend on state, and `const` constructors where possible, Flutter's render tree is heavily optimized.
+
+5. Scaling for Production
+If this app were to be moved to production, I would:
+- Replace Mock Repos: Swap out Hive logic in Repositories with network calls (Dio/http) to a RESTful API or Firebase.
+- Implement Dependency Injection: Use `get_it` or `injectable` for injecting Repositories dynamically instead of standard instantiation in `main.dart`.
+- Secure Storage: Use `flutter_secure_storage` for sensitive auth tokens instead of `shared_preferences`.
+- Pagination: Add infinite scrolling / pagination to the `RoomBloc` for fetching rooms dynamically as the user scrolls.
